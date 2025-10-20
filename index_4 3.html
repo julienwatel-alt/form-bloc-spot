@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Diagnostic de maturité : "Suis-je prêt pour le Bloc+Spot ?" par DUNE Energie</title>
+  <style>
+    :root{
+      --brand:#395DD0; /* DUNE bleu */
+      --ink:#0f172a; --muted:#6b7280; --bg:#ffffff; --card:#f8fafc;
+      --ok:#5b7cf0; --good:#10b981; --warn:#f59e0b; --danger:#ef4444; --radius:16px;
+      --brand-ink:#1e2e7a;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial}
+    .wrap{max-width:960px;margin:auto;padding:24px}
+    /* Bandeau brand */
+    .brandbar{
+      background:linear-gradient(90deg,var(--brand) 0%, #6f8cff 100%);
+      color:#fff;border-radius:18px;padding:18px 22px;margin-bottom:18px;
+      box-shadow:0 6px 20px rgba(57,93,208,.18)
+    }
+    .brandbar h1{margin:0;font-weight:800;font-size:clamp(22px,3vw,28px)}
+    .brandbar p{margin:6px 0 0;opacity:.9}
+    /* Cartes */
+    .card{background:var(--card);border:1px solid #e5e7eb;border-radius:var(--radius);padding:20px}
+    .q{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:18px}
+    .choices{display:grid;gap:10px;margin-top:12px}
+    .choice{display:flex;gap:10px;align-items:flex-start;background:#f9fbff;border:1px solid #e3e9ff;border-radius:12px;padding:12px;cursor:pointer}
+    .choice input{margin-top:2px}
+    .actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;margin-top:16px}
+    button{appearance:none;border:0;background:var(--brand);color:#fff;padding:12px 16px;border-radius:12px;cursor:pointer;font-weight:700;box-shadow:0 4px 12px rgba(57,93,208,.25)}
+    button.secondary{background:#fff;color:var(--brand-ink);border:1px solid #cbd5ff;box-shadow:none}
+    button:disabled{opacity:.6;cursor:not-allowed;box-shadow:none}
+    /* Progression */
+    .progress{background:#e6eaff;border-radius:999px;overflow:hidden;height:10px;margin:12px 0;border:1px solid #dbe2ff}
+    .progress>span{display:block;height:100%;width:0;background:linear-gradient(90deg,#9ab0ff,var(--brand));transition:width .35s}
+    /* Jauge score */
+    .meter{height:12px;background:#e6eaff;border:1px solid #dbe2ff;border-radius:999px;overflow:hidden}
+    .meter>span{display:block;height:100%;width:0;transition:width .5s}
+    /* Badges */
+    .tag{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.2px}
+    .tag.deb{background:#fee2e2;color:#991b1b}
+    .tag.evo{background:#fff7e6;color:#7a4b00;border:1px solid #fde7b6}
+    .tag.str{background:#e6ffed;color:#065f46;border:1px solid #bdf5ce}
+    /* Blocs accent brand */
+    .accent{
+      border-left:6px solid var(--brand);
+      padding-left:12px;margin:6px 0 0
+    }
+    .cta{
+      background:#f2f5ff;border:1px solid #dbe2ff;border-radius:14px;padding:16px
+    }
+    .cta h4{margin:0 0 6px;color:var(--brand-ink)}
+    .cta p{margin:0}
+    @media print{
+      .brandbar,.quizView,.actions.hide-on-print{display:none!important}
+      .report{border:0;background:#fff;padding:0}
+      .wrap{max-width:800px}
+      @page{size:A4;margin:14mm}
+    }
+    .error{background:#fef2f2;border:1px solid #fecaca;color:#7f1d1d;padding:12px;border-radius:10px;margin-top:16px;display:none}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Bandeau -->
+    <section class="brandbar">
+      <h1>Diagnostic de maturité : "Suis-je prêt pour le Bloc+Spot ?" par DUNE Energie</h1>
+      <p>Répondez à 7 questions. À la fin, calculez votre score et téléchargez le rapport PDF.</p>
+    </section>
+
+    <div id="err" class="error"></div>
+
+    <!-- Vue Quiz pas-à-pas -->
+    <section class="quizView card" id="quizView" aria-live="polite">
+      <div class="actions" style="align-items:center;margin-top:0">
+        <div id="stepLabel" class="accent" style="font-weight:700">Question 1 / 7</div>
+        <button class="secondary" id="resetBtn" type="button">Réinitialiser</button>
+      </div>
+      <div class="progress" aria-label="progression">
+        <span id="progressFill"></span>
+      </div>
+
+      <div id="questionContainer" class="q"></div>
+
+      <div class="actions">
+        <button class="secondary" id="prevBtn" type="button" disabled>Précédent</button>
+        <button id="nextBtn" type="button" disabled>Suivant</button>
+      </div>
+    </section>
+
+    <!-- Bouton final calcul -->
+    <div class="actions hide-on-print" id="finalActions" style="display:none;margin-top:16px">
+      <button id="calcBtn" type="button">Calculer mon score</button>
+    </div>
+
+    <!-- Rapport -->
+    <section class="report card" id="report" style="display:none;margin-top:20px">
+      <h2 class="accent" style="margin-top:0">Votre rapport</h2>
+
+      <div class="card" style="background:#fff">
+        <h3 style="margin:0 0 8px;color:var(--brand-ink)">Score global</h3>
+        <div class="meter" aria-label="score"><span id="meterFill"></span></div>
+        <p style="margin:8px 0 0"><strong id="scoreText">0/100</strong></p>
+        <p id="scoreInterpretation" style="color:var(--muted)">—</p>
+      </div>
+
+      <div class="card" style="background:#fff;margin-top:16px">
+        <h3 style="margin:0 0 8px;color:var(--brand-ink)">Profil</h3>
+        <p id="profileBadge" class="tag">—</p>
+        <p id="profileDesc" style="margin-top:8px">—</p>
+      </div>
+
+      <div class="card" style="background:#fff;margin-top:16px">
+        <h3 style="margin:0 0 8px;color:var(--brand-ink)">Recommandations prioritaires</h3>
+        <ul id="recoList" style="margin:0;padding-left:18px"></ul>
+      </div>
+
+      <div class="card" style="background:#fff;margin-top:16px">
+        <h3 style="margin:0 0 8px;color:var(--brand-ink)">Checklist actions immédiates (30 jours)</h3>
+        <div style="display:grid;gap:12px;grid-template-columns:1fr 1fr">
+          <ul id="checklistCol1" style="margin:0;padding-left:18px"></ul>
+          <ul id="checklistCol2" style="margin:0;padding-left:18px"></ul>
+        </div>
+      </div>
+
+      <!-- NOUVEAU : recommandation d'appel à DUNE Energie -->
+      <div class="cta" id="duneCta" style="margin-top:16px">
+        <h4>Faire appel à DUNE Energie — Recommandation</h4>
+        <p id="duneText">—</p>
+      </div>
+
+      <p style="margin-top:16px;color:var(--muted)">Astuce : utilisez “Imprimer → Enregistrer en PDF” pour générer votre rapport personnalisé.</p>
+      <div class="actions hide-on-print">
+        <button onclick="window.print()" type="button">Télécharger le rapport PDF</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // Sécurité : afficher les erreurs JS
+    window.onerror = function(msg){
+      const box = document.getElementById('err');
+      box.style.display='block';
+      box.textContent = "Une erreur s’est produite : " + msg;
+    };
+
+    // Données du quiz
+    const QUESTIONS = [
+      { id:"budget", title:"Pilotage budgétaire", text:"Comment votre entreprise gère-t-elle aujourd’hui son budget énergie ?",
+        choices:[
+          {k:"A",label:"Nous subissons les variations sans suivi précis",pts:0},
+          {k:"B",label:"Nous suivons les dépenses mensuelles mais sans projection",pts:10},
+          {k:"C",label:"Nous avons un budget prévisionnel et un suivi régulier",pts:20}
+        ]},
+      { id:"achat", title:"Stratégie d’achat", text:"Quelle est votre approche actuelle pour l’achat d’énergie ?",
+        choices:[
+          {k:"A",label:"Prix fixe choisi au renouvellement",pts:0},
+          {k:"B",label:"Comparaison d’offres à date, décision ponctuelle",pts:10},
+          {k:"C",label:"Anticipation des fenêtres et répartition des volumes",pts:20}
+        ]},
+      { id:"marche", title:"Connaissance du marché", text:"Comment évaluez-vous votre compréhension du marché de l’énergie ?",
+        choices:[
+          {k:"A",label:"Très limitée (je me fie au fournisseur)",pts:0},
+          {k:"B",label:"Moyenne (je consulte quelques sources)",pts:10},
+          {k:"C",label:"Bonne (tendances, indices et fenêtres d’achat suivis)",pts:20}
+        ]},
+      { id:"gouv", title:"Gouvernance interne", text:"Qui décide de la stratégie d’achat dans votre entreprise ?",
+        choices:[
+          {k:"A",label:"Personne clairement identifiée",pts:0},
+          {k:"B",label:"Direction + Achats (décision conjointe)",pts:10},
+          {k:"C",label:"Comité formalisé (seuils + calendrier validés)",pts:20}
+        ]},
+      { id:"outils", title:"Outils et données", text:"Disposez-vous d’un reporting énergétique consolidé ?",
+        choices:[
+          {k:"A",label:"Non, pas de vision globale",pts:0},
+          {k:"B",label:"Oui, mais ponctuel et peu exploité",pts:10},
+          {k:"C",label:"Oui, régulier, partagé et utilisé pour décider",pts:20}
+        ]},
+      { id:"risque", title:"Appétence au risque", text:"Quelle est votre tolérance à la variabilité des coûts ?",
+        choices:[
+          {k:"A",label:"Nulle – nous voulons un prix stable",pts:0},
+          {k:"B",label:"Modérée – petites fluctuations acceptées",pts:10},
+          {k:"C",label:"Raisonnée – variations légères pour gagner à long terme",pts:20}
+        ]},
+      { id:"agilite", title:"Agilité décisionnelle", text:"Pouvez-vous décider et agir vite sur une opportunité de marché ?",
+        choices:[
+          {k:"A",label:"Non, le processus est trop long",pts:0},
+          {k:"B",label:"Parfois, selon le contexte",pts:10},
+          {k:"C",label:"Oui, nous avons une procédure validée",pts:20}
+        ]}
+    ];
+    const MAX_POINTS = 7*20;
+
+    const PROFILES = [
+      { key:"DEBUTANT", label:"Débutant", badge:"deb",
+        test:s=>s<=40,
+        desc:"Vous subissez encore le marché. Avant de passer au Bloc+Spot, structurez budget, gouvernance et reporting.",
+        recos:[
+          "Nommer un référent énergie unique.",
+          "Mettre en place un suivi budgétaire mensuel consolidé.",
+          "Créer un tableau de bord simple (prix, volumes, budget).",
+          "Former un binôme Finance/Achats aux notions de base du marché.",
+          "Signer court terme et instaurer une revue trimestrielle."
+        ],
+        dune:"Oui — faites-vous accompagner dès maintenant pour cadrer budget, gouvernance et reporting. DUNE Energie peut structurer votre cadre de décision et préparer un passage progressif vers le Bloc+Spot (horizon 1 à 3 mois)."
+      },
+      { key:"EVOLUE", label:"Évolué", badge:"evo",
+        test:s=>s>40 && s<=70,
+        desc:"Vous avez des bases solides. Il manque un cadre de décision et des seuils pour piloter un Bloc+Spot.",
+        recos:[
+          "Définir une tolérance budgétaire (±5 à ±8 %).",
+          "Mettre en place un mini-comité énergie trimestriel.",
+          "Tester 10–20 % en part indexée sur 3 à 6 mois.",
+          "Suivre 3 KPIs : % couvert, prix moyen, écart budget.",
+          "Documenter chaque décision d’achat (date, seuil, raison)."
+        ],
+        dune:"Oui — c’est le bon moment pour mobiliser DUNE Energie afin de formaliser vos seuils, cadrer 60–80 % en blocs et lancer un pilote Bloc+Spot avec reporting. Intervention recommandée ce trimestre."
+      },
+      { key:"STRATEGE", label:"Stratège", badge:"str",
+        test:s=>s>70,
+        desc:"Vous êtes prêt. Déployez une stratégie Bloc+Spot (60–80 % blocs) avec fenêtres d’achat et reporting disciplinaire.",
+        recos:[
+          "Cadrer 60–80 % de couverture initiale en blocs.",
+          "Définir des fenêtres d’achat et des prix cibles.",
+          "Mesurer le gain vs un contre-factuel 100 % fixe.",
+          "Ajuster la couverture selon les signaux de marché.",
+          "Tenir une revue formelle à M+1, M+3, M+6, M+12."
+        ],
+        dune:"Oui — sollicitez DUNE Energie pour optimiser l’exécution : calibration des fenêtres d’achat, backtesting, et revue M+1/M+3 afin de maximiser le gain vs prix fixe."
+      }
+    ];
+
+    const CHECKLIST = [
+      "Identifier le référent énergie interne.",
+      "Consolider les données (consos, contrats, échéances).",
+      "Construire un reporting simple (prix, volumes, budget).",
+      "Fixer un % de couverture cible (ex : 70 %).",
+      "Acter une fréquence de décision (mensuelle/trimestrielle).",
+      "Tester un premier bloc + 1 mois en spot observé.",
+      "Établir les 3 KPIs de pilotage.",
+      "Programmer une revue de performance à 30 jours."
+    ];
+
+    // DOM
+    const quizView = document.getElementById('quizView');
+    const questionContainer = document.getElementById('questionContainer');
+    const progressFill = document.getElementById('progressFill');
+    const stepLabel = document.getElementById('stepLabel');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const finalActions = document.getElementById('finalActions');
+    const calcBtn = document.getElementById('calcBtn');
+    const report = document.getElementById('report');
+    const meterFill = document.getElementById('meterFill');
+    const scoreText = document.getElementById('scoreText');
+    const scoreInterp = document.getElementById('scoreInterpretation');
+    const badge = document.getElementById('profileBadge');
+    const pdesc = document.getElementById('profileDesc');
+    const recoList = document.getElementById('recoList');
+    const checklistCol1 = document.getElementById('checklistCol1');
+    const checklistCol2 = document.getElementById('checklistCol2');
+    const duneText = document.getElementById('duneText');
+    const errBox = document.getElementById('err');
+
+    // Helpers
+    function el(tag, attrs={}, ...children){
+      const n = document.createElement(tag);
+      for(const k in attrs){
+        if(k==="class") n.className = attrs[k];
+        else if(k==="for") n.htmlFor = attrs[k];
+        else if(k.startsWith("on") && typeof attrs[k]==="function"){
+          n.addEventListener(k.substring(2), attrs[k]);
+        } else if(k==="text"){
+          n.textContent = attrs[k];
+        } else {
+          n.setAttribute(k, attrs[k]);
+        }
+      }
+      children.forEach(c => n.appendChild(typeof c==="string" ? document.createTextNode(c) : c));
+      return n;
+    }
+
+    // État
+    let current = 0;
+    const answers = new Array(QUESTIONS.length).fill(null);
+
+    function updateProgress(){
+      stepLabel.textContent = `Question ${current+1} / ${QUESTIONS.length}`;
+      const pct = Math.round((current)/QUESTIONS.length*100);
+      progressFill.style.width = `${pct}%`;
+    }
+
+    function renderQuestion(){
+      questionContainer.innerHTML = "";
+      const q = QUESTIONS[current];
+
+      const h3 = el("h3", {text: `${current+1}. ${q.title}`, style:"margin:0 0 8px;color:var(--brand-ink)"});
+      const p  = el("p", {text: q.text, style:"margin:4px 0 12px;color:#6b7280"});
+
+      const choicesWrap = el("div", {class:"choices"});
+      q.choices.forEach((c, i) => {
+        const id = `q_${q.id}_${i}`;
+        const input = el("input", {
+          type:"radio", id, name:`q_${q.id}`, value:String(c.pts),
+          onchange: () => {
+            answers[current] = c.pts;
+            nextBtn.disabled = false;
+            setTimeout(()=>goNext(true), 120);
+          }
+        });
+        if(answers[current]===c.pts) input.checked = true;
+
+        const strong = el("strong", {text: `${c.k}. `});
+        const labelText = el("span", {}, strong, document.createTextNode(c.label));
+        const label = el("label", {class:"choice", for:id}, input, labelText);
+        choicesWrap.appendChild(label);
+      });
+
+      questionContainer.append(h3, p, choicesWrap);
+
+      nextBtn.disabled = (answers[current]===null);
+      prevBtn.disabled = (current===0);
+      nextBtn.textContent = (current===QUESTIONS.length-1) ? "Terminer" : "Suivant";
+      updateProgress();
+    }
+
+    function goPrev(){
+      if(current>0){ current--; renderQuestion(); }
+    }
+    function goNext(auto=false){
+      if(answers[current]===null) return;
+      if(current < QUESTIONS.length-1){
+        current++; renderQuestion();
+      } else {
+        progressFill.style.width = '100%';
+        quizView.style.display = 'none';
+        finalActions.style.display = 'flex';
+        if(!auto) window.scrollTo({top:0,behavior:'smooth'});
+      }
+    }
+
+    function computeScore100(){
+      const sum = answers.reduce((a,b)=>a+(b||0),0);
+      return Math.round((sum / MAX_POINTS) * 100);
+    }
+
+    function showReport(){
+      const score100 = computeScore100();
+      const profile = PROFILES.find(p=>p.test(score100));
+
+      // Score
+      scoreText.textContent = `${score100}/100`;
+      scoreInterp.textContent = (score100<=40)
+        ? "Maturité faible — priorités : budget, gouvernance, reporting."
+        : (score100<=70)
+          ? "Maturité intermédiaire — formalisez votre cadre de décision pour enclencher le Bloc+Spot."
+          : "Maturité avancée — déployez un Bloc+Spot avec pilotage régulier.";
+      meterFill.style.width = `${score100}%`;
+      meterFill.style.background =
+        (score100<=40) ? "linear-gradient(90deg,var(--danger),#fb7185)" :
+        (score100<=70) ? "linear-gradient(90deg,var(--warn),#fbbf24)"  :
+                         "linear-gradient(90deg,var(--good),#34d399)";
+
+      // Profil
+      badge.textContent = profile.label;
+      badge.className = `tag ${profile.badge}`;
+      pdesc.textContent = profile.desc;
+
+      // Recos
+      recoList.innerHTML = "";
+      profile.recos.forEach(r => recoList.appendChild(el("li",{text:r})));
+
+      // Checklist 2 colonnes
+      const mid = Math.ceil(CHECKLIST.length/2);
+      checklistCol1.innerHTML=""; checklistCol2.innerHTML="";
+      CHECKLIST.slice(0,mid).forEach(c=>checklistCol1.appendChild(el("li",{text:c})));
+      CHECKLIST.slice(mid).forEach(c=>checklistCol2.appendChild(el("li",{text:c})));
+
+      // Recommandation DUNE Energie (sans accent)
+      duneText.textContent = profile.dune;
+
+      // Affiche
+      report.style.display = '';
+      report.scrollIntoView({behavior:'smooth'});
+    }
+
+    // Listeners
+    document.getElementById('prevBtn').addEventListener('click', goPrev);
+    document.getElementById('nextBtn').addEventListener('click', ()=>goNext(false));
+    document.getElementById('resetBtn').addEventListener('click', ()=>{
+      answers.fill(null); current=0;
+      quizView.style.display = '';
+      finalActions.style.display = 'none';
+      report.style.display = 'none';
+      progressFill.style.width = '0';
+      renderQuestion();
+      window.scrollTo({top:0,behavior:'smooth'});
+    });
+    document.getElementById('calcBtn').addEventListener('click', showReport);
+
+    // Init
+    renderQuestion();
+  </script>
+</body>
+</html>
